@@ -30,7 +30,7 @@ jobs:
         run: npm ci
 
       - name: Build Angular
-        run: npm run build -- --configuration production --base-href /Vertex_POC/
+        run: npm run build -- --configuration production --base-href /
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
