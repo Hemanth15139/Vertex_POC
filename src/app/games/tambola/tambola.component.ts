@@ -2,6 +2,7 @@ import { Component, OnDestroy, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { SoundService } from '../../services/sound.service';
 import { AuthService } from '../../services/auth.service';
+import { OnlineSyncService } from '../../services/online-sync.service';
 
 interface TicketCell {
   val: number | null;
@@ -32,17 +33,17 @@ interface PlayerClaimStatus {
             </div>
             <div>
               <h2 class="text-2xl font-black bg-gradient-to-r from-amber-600 via-orange-600 to-red-600 bg-clip-text text-transparent">
-                2-Player Tambola Housie Arena
+                2-Player Tambola Housie Arena (Synced)
               </h2>
               <p class="text-xs text-slate-500 font-medium">
-                Dual Tickets: {{ p1Name() }} (Ticket 1) vs {{ p2Name() }} (Ticket 2)
+                Dual Synced Tickets: {{ p1Name() }} (Ticket 1) vs {{ p2Name() }} (Ticket 2)
               </p>
             </div>
           </div>
 
           <div class="flex items-center gap-3">
             <button
-              (click)="callNextNumber()"
+              (click)="callNextNumber(true)"
               [disabled]="drawnNumbers().length >= 90"
               class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-black text-xs transition shadow-md shadow-amber-500/20 active:scale-95 disabled:opacity-50">
               📢 Call Number
@@ -53,12 +54,23 @@ interface PlayerClaimStatus {
               {{ isAutoCalling() ? '⏸ Pause Auto' : '▶ Auto Call (3s)' }}
             </button>
             <button
-              (click)="resetGame()"
+              (click)="resetGame(true)"
               class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition border border-slate-200">
               ↻ New Tickets
             </button>
           </div>
         </div>
+
+        <!-- Room Live Status Badge -->
+        @if (syncService.isConnected()) {
+          <div class="mb-4 bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-2 rounded-xl text-xs font-bold flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping"></span>
+              <span>TAMBOLA SYNCED LIVE (Room: {{ syncService.roomCode() }})</span>
+            </div>
+            <span class="text-[10px] bg-white px-2 py-0.5 rounded-md border border-emerald-300">Tickets Synced Across Devices</span>
+          </div>
+        }
 
         <!-- Call Status & Scores -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200">
@@ -140,7 +152,7 @@ interface PlayerClaimStatus {
               <div class="grid grid-cols-9 gap-1 bg-amber-50 p-2.5 rounded-2xl border border-amber-200 mb-4">
                 @for (cell of p1FlatTicket(); track $index) {
                   <button
-                    (click)="markCell(cell, 'p1')"
+                    (click)="markCell(cell, 'p1', true)"
                     [disabled]="!cell.val"
                     [class.bg-gradient-to-tr]="cell.marked"
                     [class.from-amber-500]="cell.marked"
@@ -160,13 +172,13 @@ interface PlayerClaimStatus {
             <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200">
               <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-2">{{ p1Name() }}'s Prize Claims</span>
               <div class="grid grid-cols-3 gap-1.5 text-xs font-bold mb-2">
-                <button (click)="claimPrize('p1', 'early5')" [disabled]="p1Claims.early5" [class.bg-amber-500]="p1Claims.early5" [class.text-white]="p1Claims.early5" class="py-1.5 bg-white border border-slate-200 rounded-lg shadow-xs disabled:opacity-75">Early 5 (+100)</button>
-                <button (click)="claimPrize('p1', 'topLine')" [disabled]="p1Claims.topLine" [class.bg-amber-500]="p1Claims.topLine" [class.text-white]="p1Claims.topLine" class="py-1.5 bg-white border border-slate-200 rounded-lg shadow-xs disabled:opacity-75">Top (+150)</button>
-                <button (click)="claimPrize('p1', 'midLine')" [disabled]="p1Claims.midLine" [class.bg-amber-500]="p1Claims.midLine" [class.text-white]="p1Claims.midLine" class="py-1.5 bg-white border border-slate-200 rounded-lg shadow-xs disabled:opacity-75">Mid (+150)</button>
+                <button (click)="claimPrize('p1', 'early5', true)" [disabled]="p1Claims.early5" [class.bg-amber-500]="p1Claims.early5" [class.text-white]="p1Claims.early5" class="py-1.5 bg-white border border-slate-200 rounded-lg shadow-xs disabled:opacity-75">Early 5 (+100)</button>
+                <button (click)="claimPrize('p1', 'topLine', true)" [disabled]="p1Claims.topLine" [class.bg-amber-500]="p1Claims.topLine" [class.text-white]="p1Claims.topLine" class="py-1.5 bg-white border border-slate-200 rounded-lg shadow-xs disabled:opacity-75">Top (+150)</button>
+                <button (click)="claimPrize('p1', 'midLine', true)" [disabled]="p1Claims.midLine" [class.bg-amber-500]="p1Claims.midLine" [class.text-white]="p1Claims.midLine" class="py-1.5 bg-white border border-slate-200 rounded-lg shadow-xs disabled:opacity-75">Mid (+150)</button>
               </div>
               <div class="grid grid-cols-2 gap-1.5 text-xs font-bold">
-                <button (click)="claimPrize('p1', 'botLine')" [disabled]="p1Claims.botLine" [class.bg-amber-500]="p1Claims.botLine" [class.text-white]="p1Claims.botLine" class="py-1.5 bg-white border border-slate-200 rounded-lg shadow-xs disabled:opacity-75">Bot Line (+150)</button>
-                <button (click)="claimPrize('p1', 'fullHouse')" [disabled]="p1Claims.fullHouse" [class.bg-amber-500]="p1Claims.fullHouse" [class.text-white]="p1Claims.fullHouse" class="py-1.5 bg-gradient-to-r from-amber-500 to-orange-500 text-white rounded-lg shadow-xs disabled:opacity-75">🏆 Full House (+500)</button>
+                <button (click)="claimPrize('p1', 'botLine', true)" [disabled]="p1Claims.botLine" [class.bg-amber-500]="p1Claims.botLine" [class.text-white]="p1Claims.botLine" class="py-1.5 bg-white border border-slate-200 rounded-lg shadow-xs disabled:opacity-75">Bot Line (+150)</button>
+                <button (click)="claimPrize('p1', 'fullHouse', true)" [disabled]="p1Claims.fullHouse" [class.bg-amber-500]="p1Claims.fullHouse" [class.text-white]="p1Claims.fullHouse" class="py-1.5 bg-gradient-to-r from-amber-500 to-orange-500 text-white rounded-lg shadow-xs disabled:opacity-75">🏆 Full House (+500)</button>
               </div>
             </div>
           </div>
@@ -186,7 +198,7 @@ interface PlayerClaimStatus {
               <div class="grid grid-cols-9 gap-1 bg-indigo-50 p-2.5 rounded-2xl border border-indigo-200 mb-4">
                 @for (cell of p2FlatTicket(); track $index) {
                   <button
-                    (click)="markCell(cell, 'p2')"
+                    (click)="markCell(cell, 'p2', true)"
                     [disabled]="!cell.val"
                     [class.bg-gradient-to-tr]="cell.marked"
                     [class.from-indigo-500]="cell.marked"
@@ -206,13 +218,13 @@ interface PlayerClaimStatus {
             <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200">
               <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-2">{{ p2Name() }}'s Prize Claims</span>
               <div class="grid grid-cols-3 gap-1.5 text-xs font-bold mb-2">
-                <button (click)="claimPrize('p2', 'early5')" [disabled]="p2Claims.early5" [class.bg-indigo-600]="p2Claims.early5" [class.text-white]="p2Claims.early5" class="py-1.5 bg-white border border-slate-200 rounded-lg shadow-xs disabled:opacity-75">Early 5 (+100)</button>
-                <button (click)="claimPrize('p2', 'topLine')" [disabled]="p2Claims.topLine" [class.bg-indigo-600]="p2Claims.topLine" [class.text-white]="p2Claims.topLine" class="py-1.5 bg-white border border-slate-200 rounded-lg shadow-xs disabled:opacity-75">Top (+150)</button>
-                <button (click)="claimPrize('p2', 'midLine')" [disabled]="p2Claims.midLine" [class.bg-indigo-600]="p2Claims.midLine" [class.text-white]="p2Claims.midLine" class="py-1.5 bg-white border border-slate-200 rounded-lg shadow-xs disabled:opacity-75">Mid (+150)</button>
+                <button (click)="claimPrize('p2', 'early5', true)" [disabled]="p2Claims.early5" [class.bg-indigo-600]="p2Claims.early5" [class.text-white]="p2Claims.early5" class="py-1.5 bg-white border border-slate-200 rounded-lg shadow-xs disabled:opacity-75">Early 5 (+100)</button>
+                <button (click)="claimPrize('p2', 'topLine', true)" [disabled]="p2Claims.topLine" [class.bg-indigo-600]="p2Claims.topLine" [class.text-white]="p2Claims.topLine" class="py-1.5 bg-white border border-slate-200 rounded-lg shadow-xs disabled:opacity-75">Top (+150)</button>
+                <button (click)="claimPrize('p2', 'midLine', true)" [disabled]="p2Claims.midLine" [class.bg-indigo-600]="p2Claims.midLine" [class.text-white]="p2Claims.midLine" class="py-1.5 bg-white border border-slate-200 rounded-lg shadow-xs disabled:opacity-75">Mid (+150)</button>
               </div>
               <div class="grid grid-cols-2 gap-1.5 text-xs font-bold">
-                <button (click)="claimPrize('p2', 'botLine')" [disabled]="p2Claims.botLine" [class.bg-indigo-600]="p2Claims.botLine" [class.text-white]="p2Claims.botLine" class="py-1.5 bg-white border border-slate-200 rounded-lg shadow-xs disabled:opacity-75">Bot Line (+150)</button>
-                <button (click)="claimPrize('p2', 'fullHouse')" [disabled]="p2Claims.fullHouse" [class.bg-indigo-600]="p2Claims.fullHouse" [class.text-white]="p2Claims.fullHouse" class="py-1.5 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-lg shadow-xs disabled:opacity-75">🏆 Full House (+500)</button>
+                <button (click)="claimPrize('p2', 'botLine', true)" [disabled]="p2Claims.botLine" [class.bg-indigo-600]="p2Claims.botLine" [class.text-white]="p2Claims.botLine" class="py-1.5 bg-white border border-slate-200 rounded-lg shadow-xs disabled:opacity-75">Bot Line (+150)</button>
+                <button (click)="claimPrize('p2', 'fullHouse', true)" [disabled]="p2Claims.fullHouse" [class.bg-indigo-600]="p2Claims.fullHouse" [class.text-white]="p2Claims.fullHouse" class="py-1.5 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-lg shadow-xs disabled:opacity-75">🏆 Full House (+500)</button>
               </div>
             </div>
           </div>
@@ -247,7 +259,8 @@ export class TambolaComponent implements OnInit, OnDestroy {
 
   constructor(
     public soundService: SoundService,
-    public authService: AuthService
+    public authService: AuthService,
+    public syncService: OnlineSyncService
   ) {}
 
   ngOnInit() {
@@ -255,14 +268,32 @@ export class TambolaComponent implements OnInit, OnDestroy {
     if (user.username) this.p1Name.set(user.username);
     if (user.friendName) this.p2Name.set(user.friendName);
 
-    this.resetGame();
+    this.resetGame(false);
+
+    // Listen to Peer online sync messages
+    this.syncService.onMessage((msg) => {
+      if (msg.type === 'TAMBOLA_INIT') {
+        this.applyInitFromPeer(msg.data);
+      } else if (msg.type === 'TAMBOLA_CALL') {
+        this.applyCallFromPeer(msg.data.number);
+      } else if (msg.type === 'TAMBOLA_MARK') {
+        this.applyMarkFromPeer(msg.data.val, msg.data.player);
+      } else if (msg.type === 'TAMBOLA_CLAIM') {
+        this.applyClaimFromPeer(msg.data.player, msg.data.type);
+      }
+    });
+
+    // If host, broadcast initial tickets to joined peer
+    if (this.syncService.isHost() && this.syncService.isConnected()) {
+      this.broadcastInit();
+    }
   }
 
   ngOnDestroy() {
     this.stopAutoCall();
   }
 
-  resetGame() {
+  resetGame(broadcast: boolean = true) {
     this.stopAutoCall();
     this.drawnNumbers.set([]);
     this.currentNumber.set(null);
@@ -272,7 +303,6 @@ export class TambolaComponent implements OnInit, OnDestroy {
     this.p1Claims = { early5: false, topLine: false, midLine: false, botLine: false, fullHouse: false };
     this.p2Claims = { early5: false, topLine: false, midLine: false, botLine: false, fullHouse: false };
 
-    // Generate 2 separate distinct tickets!
     const t1 = this.generateSingleTicket();
     this.p1Grid.set(t1);
     this.p1FlatTicket.set(t1.flat());
@@ -280,6 +310,33 @@ export class TambolaComponent implements OnInit, OnDestroy {
     const t2 = this.generateSingleTicket();
     this.p2Grid.set(t2);
     this.p2FlatTicket.set(t2.flat());
+
+    if (broadcast && this.syncService.isConnected()) {
+      this.broadcastInit();
+    }
+  }
+
+  broadcastInit() {
+    this.syncService.broadcast('TAMBOLA_INIT', {
+      p1Flat: this.p1FlatTicket(),
+      p2Flat: this.p2FlatTicket(),
+      p1Grid: this.p1Grid(),
+      p2Grid: this.p2Grid(),
+      p1Name: this.p1Name(),
+      p2Name: this.p2Name()
+    });
+  }
+
+  applyInitFromPeer(data: any) {
+    if (data.p1Flat) this.p1FlatTicket.set(data.p1Flat);
+    if (data.p2Flat) this.p2FlatTicket.set(data.p2Flat);
+    if (data.p1Grid) this.p1Grid.set(data.p1Grid);
+    if (data.p2Grid) this.p2Grid.set(data.p2Grid);
+    if (data.p1Name) this.p1Name.set(data.p1Name);
+    if (data.p2Name) this.p2Name.set(data.p2Name);
+
+    this.drawnNumbers.set([]);
+    this.currentNumber.set(null);
   }
 
   generateSingleTicket(): TicketCell[][] {
@@ -302,7 +359,7 @@ export class TambolaComponent implements OnInit, OnDestroy {
     return grid;
   }
 
-  callNextNumber() {
+  callNextNumber(broadcast: boolean = true) {
     const drawn = this.drawnNumbers();
     if (drawn.length >= 90) {
       this.stopAutoCall();
@@ -315,12 +372,24 @@ export class TambolaComponent implements OnInit, OnDestroy {
     this.drawnNumbers.update(arr => [...arr, next]);
     this.currentNumber.set(next);
     this.soundService.playEat();
+
+    if (broadcast && this.syncService.isConnected()) {
+      this.syncService.broadcast('TAMBOLA_CALL', { number: next });
+    }
+  }
+
+  applyCallFromPeer(num: number) {
+    if (!this.drawnNumbers().includes(num)) {
+      this.drawnNumbers.update(arr => [...arr, num]);
+      this.currentNumber.set(num);
+      this.soundService.playEat();
+    }
   }
 
   toggleAutoCall() {
     this.isAutoCalling.update(a => !a);
     if (this.isAutoCalling()) {
-      this.autoInterval = setInterval(() => this.callNextNumber(), 3000);
+      this.autoInterval = setInterval(() => this.callNextNumber(true), 3000);
     } else {
       this.stopAutoCall();
     }
@@ -338,7 +407,7 @@ export class TambolaComponent implements OnInit, OnDestroy {
     return this.drawnNumbers().includes(num);
   }
 
-  markCell(cell: TicketCell, player: 'p1' | 'p2') {
+  markCell(cell: TicketCell, player: 'p1' | 'p2', broadcast: boolean = true) {
     if (!cell.val) return;
     this.soundService.playClick();
     cell.marked = !cell.marked;
@@ -348,9 +417,23 @@ export class TambolaComponent implements OnInit, OnDestroy {
     } else {
       this.p2FlatTicket.set([...this.p2FlatTicket()]);
     }
+
+    if (broadcast && this.syncService.isConnected()) {
+      this.syncService.broadcast('TAMBOLA_MARK', { val: cell.val, player });
+    }
   }
 
-  claimPrize(player: 'p1' | 'p2', type: 'early5' | 'topLine' | 'midLine' | 'botLine' | 'fullHouse') {
+  applyMarkFromPeer(val: number, player: 'p1' | 'p2') {
+    const list = player === 'p1' ? this.p1FlatTicket() : this.p2FlatTicket();
+    const cell = list.find(c => c.val === val);
+    if (cell) {
+      cell.marked = !cell.marked;
+      if (player === 'p1') this.p1FlatTicket.set([...this.p1FlatTicket()]);
+      else this.p2FlatTicket.set([...this.p2FlatTicket()]);
+    }
+  }
+
+  claimPrize(player: 'p1' | 'p2', type: 'early5' | 'topLine' | 'midLine' | 'botLine' | 'fullHouse', broadcast: boolean = true) {
     const grid = player === 'p1' ? this.p1Grid() : this.p2Grid();
     const flat = player === 'p1' ? this.p1FlatTicket() : this.p2FlatTicket();
     const claims = player === 'p1' ? this.p1Claims : this.p2Claims;
@@ -402,8 +485,16 @@ export class TambolaComponent implements OnInit, OnDestroy {
         this.p2Score.update(s => s + points);
       }
       this.soundService.playWin();
+
+      if (broadcast && this.syncService.isConnected()) {
+        this.syncService.broadcast('TAMBOLA_CLAIM', { player, type });
+      }
     } else {
       this.soundService.playGameOver();
     }
+  }
+
+  applyClaimFromPeer(player: 'p1' | 'p2', type: 'early5' | 'topLine' | 'midLine' | 'botLine' | 'fullHouse') {
+    this.claimPrize(player, type, false);
   }
 }
