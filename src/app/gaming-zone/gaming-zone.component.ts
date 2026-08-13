@@ -1,6 +1,7 @@
 import { Component, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { SnakeComponent } from '../games/snake/snake.component';
 import { Puzzle2048Component } from '../games/puzzle2048/puzzle2048.component';
 import { SudokuComponent } from '../games/sudoku/sudoku.component';
@@ -11,6 +12,7 @@ import { LudoComponent } from '../games/ludo/ludo.component';
 import { UnoComponent } from '../games/uno/uno.component';
 import { SoundService } from '../services/sound.service';
 import { AuthService } from '../services/auth.service';
+import { OnlineSyncService } from '../services/online-sync.service';
 
 export type GameId = 'hub' | 'snake' | 'puzzle' | 'sudoku' | 'memory' | 'wordjumble' | 'tambola' | 'ludo' | 'uno';
 
@@ -46,7 +48,7 @@ interface GameCard {
       
       <!-- Light Navigation Sub-header -->
       <div class="sticky top-0 z-40 bg-white/90 backdrop-blur-xl border-b border-slate-200/80 px-4 py-3 shadow-xs">
-        <div class="max-w-7xl mx-auto flex items-center justify-between">
+        <div class="max-w-7xl mx-auto flex items-center justify-between flex-wrap gap-3">
           
           <div class="flex items-center space-x-3 cursor-pointer" (click)="activeGame.set('hub')">
             <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 via-indigo-500 to-fuchsia-500 p-0.5 shadow-md shadow-indigo-500/20">
@@ -58,11 +60,11 @@ interface GameCard {
               <h1 class="text-lg font-black tracking-wider bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 bg-clip-text text-transparent">
                 GAMING ZONE
               </h1>
-              <p class="text-[10px] text-slate-500 font-mono tracking-widest uppercase">Multiplayer Board & Arcade Arena</p>
+              <p class="text-[10px] text-slate-500 font-mono tracking-widest uppercase">Live Cross-Location Online Arena</p>
             </div>
           </div>
 
-          <!-- Login Status & Quick Game Tabs -->
+          <!-- Login Status & Sound Toggle -->
           <div class="flex items-center gap-3">
             @if (authService.currentUser().isLoggedIn) {
               <div class="flex items-center gap-2 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-xl">
@@ -91,6 +93,55 @@ interface GameCard {
         </div>
       </div>
 
+      <!-- LIVE CROSS-LOCATION ONLINE ROOM SYNC BAR -->
+      <div class="bg-indigo-900 text-white border-b border-indigo-800 px-4 py-3.5 shadow-md">
+        <div class="max-w-7xl mx-auto flex items-center justify-between flex-wrap gap-3">
+          <div class="flex items-center space-x-2">
+            <span class="text-xl">🌐</span>
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider block text-indigo-200">Play Online Across Different Locations</span>
+              <p class="text-[11px] text-indigo-300 font-medium">Person 1 clicks Host Room -> Person 2 enters Room Code & clicks Join!</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 flex-wrap">
+            <input
+              type="text"
+              [(ngModel)]="roomInput"
+              placeholder="Room Code (e.g. hemu123)"
+              class="px-3 py-2 rounded-xl bg-indigo-950/80 border border-indigo-700 text-white text-xs font-mono font-bold focus:outline-none placeholder-indigo-400"
+            />
+            <button
+              (click)="createOnlineRoom()"
+              class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-black text-xs transition shadow-sm active:scale-95">
+              📡 1. Host Room
+            </button>
+            <button
+              (click)="joinOnlineRoom()"
+              class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs transition shadow-sm active:scale-95">
+              🔗 2. Join Room
+            </button>
+            <button
+              (click)="copyShareLink()"
+              class="px-3 py-2 rounded-xl bg-indigo-800 hover:bg-indigo-700 text-indigo-200 text-xs font-bold transition border border-indigo-700">
+              📋 {{ copiedLink() ? 'Copied Link!' : 'Share Link' }}
+            </button>
+          </div>
+        </div>
+
+        @if (syncService.connectionStatus()) {
+          <div class="max-w-7xl mx-auto mt-2.5 text-[11px] font-mono text-indigo-200 bg-indigo-950/80 p-2.5 rounded-xl border border-indigo-800 flex items-center justify-between flex-wrap gap-2">
+            <span>Status: {{ syncService.connectionStatus() }}</span>
+            @if (syncService.isConnected()) {
+              <span class="text-emerald-400 font-bold flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                <span>🟢 ONLINE LIVE CONNECTED</span>
+              </span>
+            }
+          </div>
+        }
+      </div>
+
       <!-- MAIN HUB VIEW -->
       @if (activeGame() === 'hub') {
         <main class="max-w-7xl mx-auto px-4 pt-8">
@@ -99,13 +150,13 @@ interface GameCard {
           <div class="relative overflow-hidden rounded-3xl bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-500 text-white p-8 md:p-12 mb-10 shadow-xl shadow-indigo-500/20">
             <div class="relative z-10 max-w-2xl">
               <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-white text-xs font-bold mb-4">
-                <span>✨ 2-PLAYER MULTIPLAYER GAMING ARENA</span>
+                <span>✨ LIVE CROSS-LOCATION MULTIPLAYER</span>
               </div>
               <h2 class="text-4xl md:text-5xl font-black tracking-tight text-white mb-4">
-                PLAY TOGETHER WITH FRIENDS
+                PLAY TOGETHER FROM ANYWHERE
               </h2>
               <p class="text-indigo-100 text-base md:text-lg mb-6 leading-relaxed font-medium">
-                Log in to unlock the 15x15 Original Ludo Board, 2-Ticket Tambola Housie, and UNO Card Arenas!
+                Log in and sync your room code to play 15x15 Original Ludo Board, 2-Ticket Tambola Housie, and UNO live across different locations!
               </p>
 
               @if (!authService.currentUser().isLoggedIn) {
@@ -277,10 +328,13 @@ export class GamingZoneComponent implements OnInit {
   activeGame = signal<GameId>('hub');
   showLoginModal = signal<boolean>(false);
   loginError = signal<string>('');
+  copiedLink = signal<boolean>(false);
 
   usernameInput = '';
   passwordInput = '';
   friendNameInput = '';
+
+  roomInput = 'hemu123';
 
   gameCards: GameCard[] = [
     {
@@ -350,10 +404,44 @@ export class GamingZoneComponent implements OnInit {
 
   constructor(
     public soundService: SoundService,
-    public authService: AuthService
+    public authService: AuthService,
+    public syncService: OnlineSyncService,
+    private route: ActivatedRoute
   ) { }
 
-  ngOnInit() { }
+  ngOnInit() {
+    this.route.queryParams.subscribe(params => {
+      if (params['room']) {
+        this.roomInput = params['room'];
+      }
+    });
+  }
+
+  async createOnlineRoom() {
+    const code = this.roomInput || 'hemu123';
+    const name = this.authService.currentUser().username || 'Hemu';
+    await this.syncService.createRoom(code, name);
+    this.soundService.playWin();
+  }
+
+  async joinOnlineRoom() {
+    const code = this.roomInput || 'hemu123';
+    const name = this.authService.currentUser().friendName || 'Friend';
+    const success = await this.syncService.joinRoom(code, name);
+    if (success) {
+      this.soundService.playWin();
+    } else {
+      this.soundService.playGameOver();
+    }
+  }
+
+  copyShareLink() {
+    const code = this.roomInput || 'hemu123';
+    const url = `${window.location.origin}${window.location.pathname}?room=${code}`;
+    navigator.clipboard.writeText(url);
+    this.copiedLink.set(true);
+    setTimeout(() => this.copiedLink.set(false), 3000);
+  }
 
   handleGameSelect(game: GameCard) {
     if (game.requiresLogin && !this.authService.currentUser().isLoggedIn) {
